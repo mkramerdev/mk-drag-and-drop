@@ -101,10 +101,13 @@ export const DragOverlayHost = memo(function DragOverlayHost({
 
     measureOverlayElement();
 
+    // The cleanup reports nothing. A replayed effect (StrictMode) or new
+    // content measures again right away, and the provider clears the
+    // measurement itself when it removes the overlay. Reporting `null` here
+    // made the runtime run a targeting pass with the translated source rect
+    // in the middle of a drag.
     if (typeof ResizeObserver === "undefined") {
-      return () => {
-        onOverlayRectChange?.(null);
-      };
+      return;
     }
 
     const resizeObserver = new ResizeObserver(() => {
@@ -114,7 +117,6 @@ export const DragOverlayHost = memo(function DragOverlayHost({
 
     return () => {
       resizeObserver.disconnect();
-      onOverlayRectChange?.(null);
     };
   }, [contentId, measureOverlayElement, onOverlayRectChange]);
 

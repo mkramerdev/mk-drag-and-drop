@@ -1,3 +1,5 @@
+import { StrictMode } from "react";
+
 import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -96,6 +98,54 @@ describe("DragOverlayHost", () => {
     expect(onOverlayRectChange).toHaveBeenLastCalledWith(
       createRect({ width: 40, height: 30 }),
     );
+  });
+
+  it("keeps the overlay measurement through StrictMode effect replay", () => {
+    const onOverlayRectChange = vi.fn();
+
+    render(
+      <StrictMode>
+        <DragOverlayHost
+          contentId={1}
+          dragState={dragState}
+          onOverlayRectChange={onOverlayRectChange}
+        >
+          <div>Overlay</div>
+        </DragOverlayHost>
+      </StrictMode>,
+    );
+
+    expect(onOverlayRectChange).toHaveBeenCalled();
+    expect(onOverlayRectChange).not.toHaveBeenCalledWith(null);
+  });
+
+  it("measures new content without first reporting a missing measurement", () => {
+    const onOverlayRectChange = vi.fn();
+    const { rerender } = render(
+      <DragOverlayHost
+        contentId={1}
+        dragState={dragState}
+        onOverlayRectChange={onOverlayRectChange}
+      >
+        <div>Overlay</div>
+      </DragOverlayHost>,
+    );
+    const callsAfterMount = onOverlayRectChange.mock.calls.length;
+
+    rerender(
+      <DragOverlayHost
+        contentId={2}
+        dragState={dragState}
+        onOverlayRectChange={onOverlayRectChange}
+      >
+        <div>Released overlay</div>
+      </DragOverlayHost>,
+    );
+
+    expect(onOverlayRectChange.mock.calls.length).toBeGreaterThan(
+      callsAfterMount,
+    );
+    expect(onOverlayRectChange).not.toHaveBeenCalledWith(null);
   });
 
   it("does not throw when a stale host handle is remeasured after unmount", () => {

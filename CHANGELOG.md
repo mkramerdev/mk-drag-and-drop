@@ -7,6 +7,16 @@ API settles.
 
 ## Unreleased
 
+## 0.5.4
+
+### Fixed
+
+- React: the overlay host no longer reports a missing overlay measurement from
+  its effect cleanup. Under StrictMode effect replay, and when the overlay
+  content changed, that made the runtime run one targeting pass with the
+  translated source rect in the middle of a drag, which picked a wrong target
+  for a source that had become smaller after the drag started.
+
 ## 0.5.3
 
 ### Fixed
