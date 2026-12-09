@@ -66,6 +66,11 @@ export const DragOverlayHost = memo(function DragOverlayHost({
     );
   }, [onOverlayRectChange]);
 
+  // The wrapper's transform is written only through `host.move`, by the
+  // provider, which moves a ready host to the latest drag state it holds. The
+  // `dragState` this host was rendered with can be older than that (a pointer
+  // update can reach the provider before React commits the overlay), so it is
+  // never used to place the wrapper, neither here nor in the rendered style.
   useLayoutEffect(() => {
     const wrapper = overlayWrapperRef.current;
 
@@ -74,20 +79,17 @@ export const DragOverlayHost = memo(function DragOverlayHost({
       return;
     }
 
-    const host = {
+    onHostReady?.({
       move: (nextDragState: DragState): void => {
         moveOverlayWrapper(wrapper, nextDragState);
       },
       remeasure: measureOverlayElement,
-    };
-
-    onHostReady?.(host);
-    host.move(dragState);
+    });
 
     return () => {
       onHostReady?.(null);
     };
-  }, [dragState, measureOverlayElement, onHostReady]);
+  }, [measureOverlayElement, onHostReady]);
 
   useLayoutEffect(() => {
     const wrapper = overlayWrapperRef.current;
@@ -131,7 +133,6 @@ export const DragOverlayHost = memo(function DragOverlayHost({
         height: dragState.sourceRect.height,
         pointerEvents: "none",
         zIndex: 9999,
-        transform: getOverlayTransform(dragState),
       }}
     >
       {children}
@@ -144,14 +145,10 @@ function getMeasuredOverlayElement(wrapper: HTMLElement): Element {
 }
 
 function moveOverlayWrapper(wrapper: HTMLElement, dragState: DragState): void {
-  wrapper.style.transform = getOverlayTransform(dragState);
-}
-
-function getOverlayTransform(dragState: DragState): string {
   const x = dragState.pointerPosition.x - dragState.startPointerPosition.x;
   const y = dragState.pointerPosition.y - dragState.startPointerPosition.y;
 
-  return `translate3d(${x}px, ${y}px, 0)`;
+  wrapper.style.transform = `translate3d(${x}px, ${y}px, 0)`;
 }
 
 function domRectToDragRect(rect: DOMRectReadOnly): DragRect {

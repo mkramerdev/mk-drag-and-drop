@@ -273,6 +273,8 @@ export function DragProvider({
     (host: DragOverlayHostHandle | null): void => {
       overlayHostRef.current = host;
 
+      // This is the only place a newly ready host (a mounted overlay, or one
+      // whose effect React replays) is placed: at the latest drag state.
       if (host && pendingOverlayDragStateRef.current) {
         host.move(pendingOverlayDragStateRef.current);
       }

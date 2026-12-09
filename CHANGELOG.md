@@ -7,6 +7,26 @@ API settles.
 
 ## Unreleased
 
+## 0.5.6
+
+### Fixed
+
+- React: the drag overlay no longer jumps back to where the source stood when
+  a pointer drag starts. The overlay host placed its wrapper at the drag state
+  it was rendered with, after the provider had already placed it at the latest
+  one. When the pointer moved on before React committed the overlay (as when a
+  drag starts by activation distance, or by holding while the pointer drifts),
+  that wrote an older place. Without StrictMode a later write hid it; under
+  StrictMode's effect replay the overlay stayed at the older place until the
+  next pointer move (since 0.5.4). The overlay is now placed only at the latest
+  drag state, from the moment it appears. Because the overlay was also
+  measured at that older place, the `overlayRect` the runtime reports (in
+  `onDragUpdate`, and used by rect targeting such as
+  `maxOverlayCenterDistanceToRect`) was off by the distance the pointer had
+  moved before the drag started: until the overlay's first resize observation
+  without StrictMode, and for the rest of the drag (or until the overlay was
+  remeasured) under StrictMode. It now matches the overlay on screen.
+
 ## 0.5.5
 
 ### Added
