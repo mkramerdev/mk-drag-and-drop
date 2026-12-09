@@ -6,8 +6,7 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "test:e2e": "playwright test",
-    "test:e2e:carrier": "playwright test e2e/carrier-table.spec.ts",
-    "release": "pnpm --filter @mk-drag-and-drop/react... build && pnpm -r --filter @mk-drag-and-drop/dom --filter @mk-drag-and-drop/react publish"
+    "test:e2e:carrier": "playwright test e2e/carrier-table.spec.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

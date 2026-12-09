@@ -117,17 +117,6 @@ Each publishable package should have:
 - `sideEffects`
 - `publishConfig.access`
 
-## Publishing
-
-From the repository root, with a clean committed tree:
-
-```sh
-pnpm release --access public
-```
-
-`release` builds both packages, then runs `pnpm -r publish` over them, which
-publishes DOM before React and skips versions already on npm.
-
 ## Release Checklist
 
 - Start from a clean working tree or an intentional release diff.
