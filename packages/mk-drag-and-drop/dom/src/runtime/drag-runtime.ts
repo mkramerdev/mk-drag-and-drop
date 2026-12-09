@@ -932,6 +932,7 @@ export class DragRuntime {
       suppressNativeDragStart(initiatingElement);
 
     let listenersReleased = false;
+    let pointerReleased = false;
     const ensurePointerCapture = (): void => {
       if (
         !pointerCaptureTarget.isConnected ||
@@ -985,6 +986,7 @@ export class DragRuntime {
         return;
       }
 
+      pointerReleased = true;
       try {
         this.endDrag();
         this.suppressNextRelatedClick(initiatingElement);
@@ -999,6 +1001,7 @@ export class DragRuntime {
         return;
       }
 
+      pointerReleased = true;
       this.clearPostDragClickSuppression();
       this.cancelDrag();
     };
@@ -1048,6 +1051,12 @@ export class DragRuntime {
         handlePointerCancel,
         globalPointerListenerCapture,
       );
+
+      if (!pointerReleased) {
+        // The drag ended (as by cancelDrag) while the button is still down:
+        // its release must not click the dragged element.
+        this.suppressClickAfterPointerRelease(pointerId, initiatingElement);
+      }
     };
   }
 
@@ -1057,6 +1066,53 @@ export class DragRuntime {
     this.releaseActiveInputListeners?.();
     this.releaseActiveInputListeners =
       this.keyboardDrag.bindWindowListeners(targetWindow);
+  }
+
+  private suppressClickAfterPointerRelease(
+    pointerId: number,
+    initiatingElement: HTMLElement,
+  ): void {
+    this.clearPostDragClickSuppression();
+    const targetWindow = initiatingElement.ownerDocument.defaultView ?? window;
+
+    const handlePointerUp = (event: PointerEvent): void => {
+      if (event.pointerId === pointerId) {
+        this.suppressNextRelatedClick(initiatingElement);
+      }
+    };
+    const handlePointerCancel = (event: PointerEvent): void => {
+      if (event.pointerId === pointerId) {
+        this.clearPostDragClickSuppression();
+      }
+    };
+    const release = (): void => {
+      targetWindow.removeEventListener(
+        "pointerup",
+        handlePointerUp,
+        globalPointerListenerCapture,
+      );
+      targetWindow.removeEventListener(
+        "pointercancel",
+        handlePointerCancel,
+        globalPointerListenerCapture,
+      );
+
+      if (this.releasePostDragClickSuppression === release) {
+        this.releasePostDragClickSuppression = null;
+      }
+    };
+
+    targetWindow.addEventListener(
+      "pointerup",
+      handlePointerUp,
+      globalPointerListenerCapture,
+    );
+    targetWindow.addEventListener(
+      "pointercancel",
+      handlePointerCancel,
+      globalPointerListenerCapture,
+    );
+    this.releasePostDragClickSuppression = release;
   }
 
   private suppressNextRelatedClick(initiatingElement: HTMLElement): void {

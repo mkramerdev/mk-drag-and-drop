@@ -325,7 +325,138 @@ describe("createDraggable", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
+
+  it("suppresses the click after the release of a pointer drag canceled while the pointer is down", () => {
+    const raf = installMockRaf();
+    controller = createDragController({
+      pointerConfiguration: { activationDistance: 5 },
+    });
+    const { element, onClick } = createClickCountingDraggable(controller);
+
+    dispatchPointerDown(element, { pointerId: 1 });
+    dispatchPointerMove(element, { pointerId: 1, clientX: 10 });
+    controller.cancelDrag();
+    dispatchPointerUp(element, { pointerId: 1, clientX: 10 });
+    expect(dispatchDetailClick(element)).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
+
+    expect(dispatchDetailClick(element)).toBe(true);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    raf.restore();
+  });
+
+  it("swallows only the related click after a canceled pointer drag is released", () => {
+    const raf = installMockRaf();
+    controller = createDragController({
+      pointerConfiguration: { activationDistance: 5 },
+    });
+    const { element, onClick } = createClickCountingDraggable(controller);
+    const other = document.createElement("button");
+    document.body.append(other);
+    const onOtherClick = vi.fn();
+    other.addEventListener("click", onOtherClick);
+
+    dispatchPointerDown(element, { pointerId: 1 });
+    dispatchPointerMove(element, { pointerId: 1, clientX: 10 });
+    controller.cancelDrag();
+    dispatchPointerUp(element, { pointerId: 2, clientX: 10 });
+    expect(dispatchDetailClick(element)).toBe(true);
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    dispatchPointerUp(element, { pointerId: 1, clientX: 10 });
+    expect(dispatchDetailClick(other)).toBe(true);
+    expect(onOtherClick).toHaveBeenCalledTimes(1);
+    expect(
+      element.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, detail: 0 }),
+      ),
+    ).toBe(true);
+    expect(onClick).toHaveBeenCalledTimes(2);
+    expect(dispatchDetailClick(element)).toBe(false);
+    expect(onClick).toHaveBeenCalledTimes(2);
+    raf.restore();
+  });
+
+  it("stops waiting for the release of a canceled pointer drag on pointercancel", () => {
+    const raf = installMockRaf();
+    controller = createDragController({
+      pointerConfiguration: { activationDistance: 5 },
+    });
+    const { element, onClick } = createClickCountingDraggable(controller);
+
+    dispatchPointerDown(element, { pointerId: 1 });
+    dispatchPointerMove(element, { pointerId: 1, clientX: 10 });
+    controller.cancelDrag();
+    dispatchPointerCancel(element, { pointerId: 1 });
+    expect(dispatchDetailClick(element)).toBe(true);
+    dispatchPointerUp(element, { pointerId: 1 });
+    expect(dispatchDetailClick(element)).toBe(true);
+    expect(onClick).toHaveBeenCalledTimes(2);
+
+    dispatchPointerDown(element, { pointerId: 1 });
+    dispatchPointerUp(element, { pointerId: 1 });
+    expect(dispatchDetailClick(element)).toBe(true);
+    expect(onClick).toHaveBeenCalledTimes(3);
+
+    dispatchPointerDown(element, { pointerId: 1 });
+    dispatchPointerMove(element, { pointerId: 1, clientX: 10 });
+    dispatchPointerUp(element, { pointerId: 1, clientX: 10 });
+    expect(dispatchDetailClick(element)).toBe(false);
+    expect(dispatchDetailClick(element)).toBe(true);
+    expect(onClick).toHaveBeenCalledTimes(4);
+    raf.restore();
+  });
+
+  it("stops waiting for the release of a canceled pointer drag on a new press", () => {
+    const raf = installMockRaf();
+    controller = createDragController({
+      pointerConfiguration: { activationDistance: 5 },
+    });
+    const first = createClickCountingDraggable(controller, "first");
+    const second = createClickCountingDraggable(controller, "second");
+
+    dispatchPointerDown(first.element, { pointerId: 1 });
+    dispatchPointerMove(first.element, { pointerId: 1, clientX: 10 });
+    controller.cancelDrag();
+    dispatchPointerDown(second.element, { pointerId: 1 });
+    dispatchPointerUp(second.element, { pointerId: 1 });
+    expect(dispatchDetailClick(second.element)).toBe(true);
+    expect(second.onClick).toHaveBeenCalledTimes(1);
+    expect(dispatchDetailClick(first.element)).toBe(true);
+    expect(first.onClick).toHaveBeenCalledTimes(1);
+    raf.restore();
+  });
+
+  it("does not suppress the click after canceling a pending pointer activation", () => {
+    controller = createDragController({
+      pointerConfiguration: { activationDistance: 5 },
+    });
+    const { element, onClick } = createClickCountingDraggable(controller);
+
+    dispatchPointerDown(element, { pointerId: 1 });
+    controller.cancelDrag();
+    dispatchPointerUp(element, { pointerId: 1 });
+    expect(dispatchDetailClick(element)).toBe(true);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
 });
+
+function createClickCountingDraggable(
+  controller: DragController,
+  draggableId = "item",
+): { element: HTMLElement; onClick: ReturnType<typeof vi.fn> } {
+  const element = createMeasuredElement();
+  const onClick = vi.fn();
+  element.addEventListener("click", onClick);
+  createDraggable({ controller, element, draggableId });
+  return { element, onClick };
+}
+
+function dispatchDetailClick(target: EventTarget): boolean {
+  return target.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
+  );
+}
 
 function createMeasuredElement(): HTMLElement {
   const element = document.createElement("div");

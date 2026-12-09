@@ -7,6 +7,21 @@ API settles.
 
 ## Unreleased
 
+## 0.5.8
+
+### Fixed
+
+- A pointer drag cancelled while the button is still down (as by Escape
+  through `useCancelDrag()` or `cancelDrag()`) no longer ends in a click on
+  the dragged item when the button is released. The cancel stopped listening
+  to the pointer, so its release went unnoticed and the browser clicked the
+  item as if it had simply been clicked: an entry that opens on click opened
+  after Escape and release. The runtime now waits for that pointer's release
+  and swallows the click that follows, exactly as after a drop. A
+  `pointercancel` from the browser or a new press stops the wait without
+  swallowing anything, and a press released before the drag activated still
+  clicks.
+
 ## 0.5.7
 
 ### Added

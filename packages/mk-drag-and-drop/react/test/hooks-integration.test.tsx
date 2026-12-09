@@ -322,6 +322,69 @@ describe("React hooks", () => {
     raf.restore();
   });
 
+  it.each([
+    ["without StrictMode", false],
+    ["with StrictMode", true],
+  ])(
+    "swallows the click after releasing a pointer drag canceled through useCancelDrag %s",
+    (_label, strictMode) => {
+      const raf = installMockRaf();
+      let cancelDrag: (() => void) | null = null;
+      const onClick = vi.fn();
+      const tree = (
+        <DragProvider>
+          <CancelDragProbe
+            onCancelDrag={(nextCancelDrag) => {
+              cancelDrag = nextCancelDrag;
+            }}
+          />
+          <div onClick={onClick}>
+            <DraggableWithChild />
+          </div>
+        </DragProvider>
+      );
+
+      render(strictMode ? <StrictMode>{tree}</StrictMode> : tree);
+      const draggable = screen.getByTestId("draggable");
+      stubBoundingClientRect(draggable, createRect({ width: 20, height: 20 }));
+      const dispatchClick = () =>
+        draggable.dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            detail: 1,
+          }),
+        );
+
+      act(() => {
+        dispatchPointerDown(draggable, {
+          pointerId: 1,
+          clientX: 0,
+          clientY: 0,
+        });
+        dispatchPointerMove(window, { pointerId: 1, clientX: 10, clientY: 0 });
+        raf.flush();
+      });
+      const currentCancelDrag = cancelDrag as (() => void) | null;
+      if (!currentCancelDrag) {
+        throw new Error("Expected drag cancellation callback");
+      }
+
+      act(() => {
+        currentCancelDrag();
+      });
+      act(() => {
+        dispatchPointerUp(draggable, { pointerId: 1, clientX: 10, clientY: 0 });
+      });
+      expect(dispatchClick()).toBe(false);
+      expect(onClick).not.toHaveBeenCalled();
+
+      expect(dispatchClick()).toBe(true);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      raf.restore();
+    },
+  );
+
   it("remeasures sortable geometry then publishes a projected recompute without pointer movement", () => {
     const raf = installMockRaf();
     const onDragUpdate = vi.fn();
