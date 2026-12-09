@@ -24,6 +24,7 @@ describe("React public API", () => {
     expect(reactApi).toHaveProperty("useSortable");
     expect(reactApi).toHaveProperty("useRemeasureDropTargets");
     expect(reactApi).toHaveProperty("useRecomputeActiveDrag");
+    expect(reactApi).toHaveProperty("useCancelDrag");
     expect(reactApi).toHaveProperty("useRemeasureOverlay");
     expect(reactApi.domDragHandleAttribute).toBe("data-dnd-drag-handle");
     expect(reactApi.domPointerDragActiveAttribute).toBe(

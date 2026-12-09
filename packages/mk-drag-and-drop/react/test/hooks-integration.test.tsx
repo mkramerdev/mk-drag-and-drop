@@ -9,6 +9,7 @@ import {
   useDropContainer,
   useDraggable,
   useDroppable,
+  useCancelDrag,
   useRemeasureDropTargets,
   useRecomputeActiveDrag,
   useRemeasureOverlay,
@@ -144,6 +145,9 @@ describe("React hooks", () => {
     expect(() => render(<UseRecomputeActiveDragOutside />)).toThrow(
       "useRecomputeActiveDrag must be used inside DragProvider",
     );
+    expect(() => render(<UseCancelDragOutside />)).toThrow(
+      "useCancelDrag must be used inside DragProvider",
+    );
 
     consoleError.mockRestore();
   });
@@ -212,6 +216,110 @@ describe("React hooks", () => {
     act(() => {
       dispatchPointerUp(window, { pointerId: 1, clientX: 0, clientY: 0 });
     });
+  });
+
+  it("useCancelDrag is a no-op without an active drag", () => {
+    let cancelDrag: (() => void) | null = null;
+    const onDragEnd = vi.fn();
+
+    render(
+      <DragProvider onDragEnd={onDragEnd}>
+        <CancelDragProbe
+          onCancelDrag={(nextCancelDrag) => {
+            cancelDrag = nextCancelDrag;
+          }}
+        />
+        <DraggableWithChild />
+      </DragProvider>,
+    );
+
+    const currentCancelDrag = cancelDrag as (() => void) | null;
+    if (!currentCancelDrag) {
+      throw new Error("Expected drag cancellation callback");
+    }
+
+    act(() => {
+      currentCancelDrag();
+    });
+
+    expect(onDragEnd).not.toHaveBeenCalled();
+  });
+
+  it("useCancelDrag cancels an active pointer drag, removes the overlay and drops nothing", () => {
+    const raf = installMockRaf();
+    let cancelDrag: (() => void) | null = null;
+    const onDragEnd = vi.fn();
+    const onDrop = vi.fn();
+
+    render(
+      <StrictMode>
+        <DragProvider
+          dragOverlay={() => <div data-testid="overlay">Overlay</div>}
+          onDragEnd={onDragEnd}
+          onDrop={onDrop}
+        >
+          <CancelDragProbe
+            onCancelDrag={(nextCancelDrag) => {
+              cancelDrag = nextCancelDrag;
+            }}
+          />
+          <DraggableWithChild />
+          <TargetDroppable />
+        </DragProvider>
+      </StrictMode>,
+    );
+    const draggable = screen.getByTestId("draggable");
+    stubBoundingClientRect(draggable, createRect({ width: 20, height: 20 }));
+    stubBoundingClientRect(
+      screen.getByTestId("target"),
+      createRect({ left: 100, width: 20, height: 20 }),
+    );
+
+    act(() => {
+      dispatchPointerDown(draggable, { pointerId: 1, clientX: 0, clientY: 0 });
+      dispatchPointerMove(window, { pointerId: 1, clientX: 110, clientY: 10 });
+      raf.flush();
+    });
+    expect(screen.getByTestId("overlay")).toBeInTheDocument();
+    expect(document.documentElement).toHaveAttribute(
+      "data-dnd-pointer-drag-active",
+      "true",
+    );
+
+    const currentCancelDrag = cancelDrag as (() => void) | null;
+    if (!currentCancelDrag) {
+      throw new Error("Expected drag cancellation callback");
+    }
+
+    act(() => {
+      currentCancelDrag();
+    });
+
+    expect(onDragEnd).toHaveBeenCalledTimes(1);
+    expect(onDragEnd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        draggableId: "item-1",
+        group: "items",
+        result: "canceled",
+        dropTargetId: null,
+      }),
+      expect.any(Object),
+    );
+    expect(onDrop).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("overlay")).not.toBeInTheDocument();
+    expect(document.documentElement).not.toHaveAttribute(
+      "data-dnd-pointer-drag-active",
+    );
+
+    // The pointer that started the drag does nothing more.
+    act(() => {
+      dispatchPointerMove(window, { pointerId: 1, clientX: 115, clientY: 10 });
+      raf.flush();
+      dispatchPointerUp(window, { pointerId: 1, clientX: 115, clientY: 10 });
+    });
+    expect(onDragEnd).toHaveBeenCalledTimes(1);
+    expect(onDrop).not.toHaveBeenCalled();
+    raf.restore();
   });
 
   it("remeasures sortable geometry then publishes a projected recompute without pointer movement", () => {
@@ -1238,6 +1346,29 @@ function UseRemeasureOverlayOutside() {
 function UseRecomputeActiveDragOutside() {
   useRecomputeActiveDrag();
   return null;
+}
+
+function UseCancelDragOutside() {
+  useCancelDrag();
+  return null;
+}
+
+function CancelDragProbe({
+  onCancelDrag,
+}: {
+  onCancelDrag: (cancelDrag: () => void) => void;
+}) {
+  const cancelDrag = useCancelDrag();
+
+  onCancelDrag(cancelDrag);
+
+  return null;
+}
+
+function TargetDroppable() {
+  const droppable = useDroppable({ dropTargetId: "target", group: "items" });
+
+  return <div {...droppable} data-testid="target" />;
 }
 
 function RecomputeActiveDragProbe({

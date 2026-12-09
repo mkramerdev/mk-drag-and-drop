@@ -7,6 +7,16 @@ API settles.
 
 ## Unreleased
 
+## 0.5.5
+
+### Added
+
+- React: added `useCancelDrag`, which returns the controller's `cancelDrag()`
+  for the nearest `DragProvider`. It is a no-op when idle, cancels pending
+  activation or an active pointer or keyboard drag, never produces a drop, and
+  reports `canceled` to `onDragEnd`. Applications can use it to cancel pointer
+  drags on Escape.
+
 ## 0.5.4
 
 ### Fixed

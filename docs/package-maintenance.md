@@ -90,7 +90,8 @@ Checks:
 - Root application APIs must not expose runtime lifecycle controls such as
   `cleanup`, `dispose`, `update`, or broad overlay release methods.
 - Public controller operations are `remeasureDropTargets`,
-  `recomputeActiveDrag`, and `remeasureOverlay`. Keep `recomputeActiveDrag`
+  `recomputeActiveDrag`, `remeasureOverlay`, and `cancelDrag` (exposed in React
+  through `useCancelDrag`). Keep `recomputeActiveDrag`
   separate from target remeasurement.
 - DOM binding helpers return `void`; do not add per-binding disposer returns.
 - Manual overlay release is opt-in through `overlayRelease: "manual"` and the
@@ -115,6 +116,17 @@ Each publishable package should have:
 - `files`
 - `sideEffects`
 - `publishConfig.access`
+
+## Publishing
+
+From the repository root, with a clean committed tree:
+
+```sh
+pnpm release --access public
+```
+
+`release` builds both packages, then runs `pnpm -r publish` over them, which
+publishes DOM before React and skips versions already on npm.
 
 ## Release Checklist
 

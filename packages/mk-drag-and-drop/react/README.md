@@ -205,6 +205,14 @@ pointer, reapplies modifiers, and publishes via the same completed preview path;
 it does not implicitly remeasure. Schedule after projected DOM commit, skip
 unchanged orders, allow at most one pending frame, and cancel it on end/unmount.
 
+## Cancelling from the application
+
+`useCancelDrag` returns the controller's `cancelDrag()` for the nearest
+provider: it is an idle-safe no-op, cancels pending activation or an active
+pointer or keyboard drag, and never produces a drop. `onDragEnd` reports
+`canceled`. Pointer drags have no cancel key of their own; an application that
+wants Escape to cancel one listens for it and calls this.
+
 ## Mobile pointer ownership
 
 `useDragHandle` returns the stable `data-dnd-drag-handle` attribute. Dedicated
@@ -326,6 +334,7 @@ callback is not equivalent.
 - `useDragHandle`
 - `useRemeasureDropTargets`
 - `useRecomputeActiveDrag`
+- `useCancelDrag`
 - `useRemeasureOverlay`
 
 `DragProvider` also accepts lifecycle callbacks, announcement callbacks,
