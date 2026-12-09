@@ -7,6 +7,22 @@ API settles.
 
 ## Unreleased
 
+## 0.5.7
+
+### Added
+
+- React: added `useIsDragging({ draggableId, group })`, which tells an item
+  whether it is the one the nearest `DragProvider` drags: from the start of the
+  drag until the drag ends, or with `overlayRelease="manual"` until the
+  released overlay is removed. Give the dragged item its look (hidden, dimmed,
+  a placeholder) through this hook in the item instead of keeping the dragged
+  ID in state set from `onDragStart`: that state rendered the component holding
+  it and every item below it at the pickup and at the end, while the hook
+  renders only the dragged item, and nothing has to be memoized. Its answer
+  changes in the same commit as the overlay appears or goes, and as the
+  application's own state from `onDragEnd` and `onDrop`. Apps that keep their
+  own state keep working as before. The examples now use the hook.
+
 ## 0.5.6
 
 ### Fixed

@@ -213,6 +213,54 @@ pointer or keyboard drag, and never produces a drop. `onDragEnd` reports
 `canceled`. Pointer drags have no cancel key of their own; an application that
 wants Escape to cancel one listens for it and calls this.
 
+## The dragged item's look
+
+An item that looks different while it is dragged (hidden, dimmed, a
+placeholder) asks the provider whether it is the dragged one:
+
+```tsx
+function Card({ id }: { id: string }) {
+  const sortable = useSortable({ draggableId: id, group: "cards" });
+  const isDragging = useIsDragging({ draggableId: id, group: "cards" });
+
+  return (
+    <div {...sortable} className={isDragging ? "card cardDragging" : "card"} />
+  );
+}
+```
+
+`useIsDragging({ draggableId, group })` (`group` defaults to `"default"`, as in
+`useDraggable`) answers for the nearest `DragProvider` and throws outside one.
+The same ID in another group is another item. It is true from the start of the
+drag until nothing stands in for the item any more:
+
+- with `dragOverlay` and `overlayRelease="auto"`, or without `dragOverlay`:
+  until the drag ends, whether it is dropped, dropped on no target, or
+  cancelled;
+- with `dragOverlay` and `overlayRelease="manual"`: until the released overlay
+  is removed with `removeOverlay()`, so the item stays hidden while its
+  overlay animates to it;
+- a drag that is torn down (the provider unmounts, a lifecycle callback
+  throws) ends it as well. If `dragOverlay` is turned off during a drag, it
+  stays true until the drag ends; if it is turned off while a released
+  overlay is shown, the answer turns false before the browser paints.
+
+It is false before a pointer drag activates, and false on the server. An item
+that mounts during its drag is true in its first render.
+
+Keep the dragged look in the item, through this hook, and not in state above
+the items set from `onDragStart`. Such state renders the component that holds
+it, and with it every item, at the pickup and again at the end. With the hook
+only the dragged item renders, once when its answer turns true and once when
+it turns false; pointer moves, target changes and remeasurement render
+nothing, and nothing needs to be memoized. The provider changes the answer in
+the same synchronous step in which it mounts, releases or removes the overlay
+and calls `onDragStart`, `onDragEnd` and `onDrop`, and every update made there
+(the item's, the overlay's, the application's own `setState`) gets the same
+React priority. So the item's look and the overlay change in one commit, and a
+dropped item never shows at its old place for a frame. Keep application state
+from `onDragStart` for what else needs it, such as what the overlay shows.
+
 ## Mobile pointer ownership
 
 `useDragHandle` returns the stable `data-dnd-drag-handle` attribute. Dedicated
@@ -335,6 +383,7 @@ callback is not equivalent.
 - `useRemeasureDropTargets`
 - `useRecomputeActiveDrag`
 - `useCancelDrag`
+- `useIsDragging`
 - `useRemeasureOverlay`
 
 `DragProvider` also accepts lifecycle callbacks, announcement callbacks,

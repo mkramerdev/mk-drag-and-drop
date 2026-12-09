@@ -13,6 +13,7 @@ import {
   restrictToContainer,
   useDragHandle,
   useDropContainer,
+  useIsDragging,
   useSortable,
   type DragState,
 } from "@mk-drag-and-drop/react";
@@ -40,16 +41,6 @@ type PlacementInput = {
   previousDraggableId: string | null;
   nextDraggableId: string | null;
 };
-
-type KanbanActiveDrag =
-  | {
-      type: "column";
-      draggableId: string;
-    }
-  | {
-      type: "card";
-      draggableId: string;
-    };
 
 const kanbanColumnGroup = "kanban-columns";
 const kanbanCardGroup = "kanban-cards";
@@ -174,12 +165,10 @@ const initialKanbanState: KanbanState = {
 
 export function KanbanExample(): ReactElement {
   const boardRef = useRef<HTMLDivElement | null>(null);
-  // Example state: board data and active styling state live outside the package runtime.
+  // Example state: board data lives outside the package runtime. Which column
+  // or card is dragged is not app state: each one asks `useIsDragging`.
   const [kanbanState, setKanbanState] = useState<KanbanState>(
     () => initialKanbanState,
-  );
-  const [activeDrag, setActiveDrag] = useState<KanbanActiveDrag | null>(
-    null,
   );
   // Package API: modifier constrains card drags to the rendered board element.
   const modifiers = useMemo(
@@ -199,19 +188,6 @@ export function KanbanExample(): ReactElement {
       dragOverlay={({ dragState }) => (
         <KanbanDragOverlay dragState={dragState} kanbanState={kanbanState} />
       )}
-      onDragStart={({ draggableId }) => {
-        if (kanbanState.columns.some((column) => column.id === draggableId)) {
-          setActiveDrag({ type: "column", draggableId });
-          return;
-        }
-
-        if (kanbanState.cardsById[draggableId]) {
-          setActiveDrag({ type: "card", draggableId });
-        }
-      }}
-      onDragEnd={() => {
-        setActiveDrag(null);
-      }}
       onDrop={({ draggableId, sortablePlacement }) => {
         const placement = sortablePlacement
           ? { draggableId, ...sortablePlacement }
@@ -235,11 +211,7 @@ export function KanbanExample(): ReactElement {
         });
       }}
     >
-      <KanbanBoardView
-        kanbanState={kanbanState}
-        activeDrag={activeDrag}
-        boardRef={boardRef}
-      />
+      <KanbanBoardView kanbanState={kanbanState} boardRef={boardRef} />
     </DragProvider>
   );
 }
@@ -293,11 +265,9 @@ function KanbanDragOverlay({
 // Example rendering: board markup is app-owned; drop-container hooks wire it to the package.
 function KanbanBoardView({
   kanbanState,
-  activeDrag,
   boardRef,
 }: {
   kanbanState: KanbanState;
-  activeDrag: KanbanActiveDrag | null;
   boardRef: RefObject<HTMLDivElement | null>;
 }): ReactElement {
   // Package API: registers the board as the column drop container.
@@ -324,7 +294,6 @@ function KanbanBoardView({
             key={column.id}
             column={column}
             cardsById={kanbanState.cardsById}
-            activeDrag={activeDrag}
           />
         ))}
       </div>
@@ -336,11 +305,9 @@ function KanbanBoardView({
 function KanbanColumnView({
   column,
   cardsById,
-  activeDrag,
 }: {
   column: KanbanColumn;
   cardsById: Record<string, KanbanCard>;
-  activeDrag: KanbanActiveDrag | null;
 }): ReactElement {
   // Package API: registers the column and its card list with the drag runtime.
   const columnSortable = useSortable({
@@ -355,14 +322,17 @@ function KanbanColumnView({
     group: kanbanCardGroup,
   });
   const handle = useDragHandle<HTMLButtonElement>();
+  // Package API: true while this column is dragged.
+  const isDragging = useIsDragging({
+    draggableId: column.id,
+    group: kanbanColumnGroup,
+  });
 
   return (
     <section
       {...columnSortable}
       className={
-        activeDrag?.type === "column" && activeDrag.draggableId === column.id
-          ? "kanbanColumn kanbanColumnDragging"
-          : "kanbanColumn"
+        isDragging ? "kanbanColumn kanbanColumnDragging" : "kanbanColumn"
       }
     >
       <header className="kanbanColumnHeader">
@@ -386,9 +356,6 @@ function KanbanColumnView({
               key={card.id}
               card={card}
               columnId={column.id}
-              isDragging={
-                activeDrag?.type === "card" && activeDrag.draggableId === card.id
-              }
             />
           ) : null;
         })}
@@ -401,17 +368,21 @@ function KanbanColumnView({
 function KanbanCardView({
   card,
   columnId,
-  isDragging,
 }: {
   card: KanbanCard;
   columnId: string;
-  isDragging: boolean;
 }): ReactElement {
   // Package API: registers this rendered card as a sortable item.
   const sortable = useSortable({
     draggableId: card.id,
     group: kanbanCardGroup,
     containerId: columnId,
+  });
+  // Package API: true while this card is dragged; only this card renders
+  // when it changes.
+  const isDragging = useIsDragging({
+    draggableId: card.id,
+    group: kanbanCardGroup,
   });
 
   return (

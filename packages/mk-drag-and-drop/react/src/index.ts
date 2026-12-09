@@ -74,6 +74,10 @@ export {
 } from "./hooks/use-droppable.js";
 export { useRemeasureDropTargets } from "./hooks/use-remeasure-drop-targets.js";
 export { useCancelDrag } from "./hooks/use-cancel-drag.js";
+export {
+  useIsDragging,
+  type UseIsDraggingOptions,
+} from "./hooks/use-is-dragging.js";
 export { useRecomputeActiveDrag } from "./hooks/use-recompute-active-drag.js";
 export { useRemeasureOverlay } from "./hooks/use-remeasure-overlay.js";
 export {

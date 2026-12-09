@@ -271,6 +271,14 @@ elements. The source rectangle is measured from the carrier rather than its
 thin button. Returning `null` is not equivalent to returning a measurable blank
 element.
 
+In React, an item that looks different while an overlay stands in for it
+(hidden, dimmed, a placeholder) reads `useIsDragging({ draggableId, group })`
+in the item itself, rather than state set from `onDragStart` above the items.
+It is true from the start of the drag until the drag ends, or with
+`overlayRelease="manual"` until the released overlay is removed. Only the
+dragged item renders when it changes, and the look changes in the same commit
+as the overlay. See the React package README.
+
 ## Development
 
 ```bash

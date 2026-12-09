@@ -14,6 +14,7 @@ import {
   useDragHandle,
   useDraggable,
   useDroppable,
+  useIsDragging,
   useSortable,
   type DropEvent,
   type DragPoint,
@@ -177,7 +178,8 @@ export function GroupedExample(): ReactElement {
   const rootRef = useRef<HTMLElement | null>(null);
   const dropTargetElementsRef = useRef(new Map<string, HTMLElement>());
   const activeDropTargetIdRef = useRef<string | null>(null);
-  // Example state: parent/child data, expansion, and active styling are app-owned.
+  // Example state: parent/child data and expansion are app-owned. Which parent
+  // is dragged is not app state: each parent block asks `useIsDragging`.
   const [parentsById] = useState<Record<string, ParentItem>>(
     () => initialParentsById,
   );
@@ -192,9 +194,6 @@ export function GroupedExample(): ReactElement {
   const [expandedParentIds, setExpandedParentIds] = useState<Set<string>>(
     () => new Set(["parent-roadmap", "parent-release"]),
   );
-  const [activeDraggedParentId, setActiveDraggedParentId] = useState<
-    string | null
-  >(null);
 
   const registerDropTargetElement = useCallback<DropTargetElementRegistrar>(
     (dropTargetId, element) => {
@@ -336,9 +335,8 @@ export function GroupedExample(): ReactElement {
           childOrder={childOrder}
         />
       )}
-      onDragStart={({ draggableId }) => {
+      onDragStart={() => {
         clearActiveDropTargetId();
-        setActiveDraggedParentId(parentsById[draggableId] ? draggableId : null);
       }}
       onDragUpdate={({ activeDropTargetId, previousDropTargetId }) => {
         updateActiveDropTargetId({
@@ -348,7 +346,6 @@ export function GroupedExample(): ReactElement {
       }}
       onDragEnd={() => {
         clearActiveDropTargetId();
-        setActiveDraggedParentId(null);
       }}
       onDrop={handleDrop}
     >
@@ -375,7 +372,6 @@ export function GroupedExample(): ReactElement {
                 children={children}
                 expandedParentIds={expandedParentIds}
                 setExpandedParentIds={setExpandedParentIds}
-                isActivelyDragged={activeDraggedParentId === parentId}
                 registerDropTargetElement={registerDropTargetElement}
               />
             );
@@ -446,7 +442,6 @@ function GroupedParentBlock({
   children,
   expandedParentIds,
   setExpandedParentIds,
-  isActivelyDragged,
   registerDropTargetElement,
 }: {
   parent: ParentItem;
@@ -455,7 +450,6 @@ function GroupedParentBlock({
   setExpandedParentIds: (
     update: (currentExpandedParentIds: Set<string>) => Set<string>,
   ) => void;
-  isActivelyDragged: boolean;
   registerDropTargetElement: DropTargetElementRegistrar;
 }): ReactElement {
   // Package API: parent rows are sortable and also accept child drops.
@@ -464,6 +458,12 @@ function GroupedParentBlock({
     group: groupedParentGroup,
   });
   const dragHandle = useDragHandle<HTMLButtonElement>();
+  // Package API: true while this parent is dragged. It renders collapsed then,
+  // in the same commit as the overlay appears.
+  const isActivelyDragged = useIsDragging({
+    draggableId: parent.parentId,
+    group: groupedParentGroup,
+  });
   const insideDropTargetId = getInsideDropTargetId(parent.parentId);
   const insideDroppable = useDroppable({
     dropTargetId: insideDropTargetId,

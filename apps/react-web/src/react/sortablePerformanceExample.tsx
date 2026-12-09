@@ -14,6 +14,7 @@ import {
     lockToYAxis,
     maxOverlayCenterDistanceToRect,
     useDragHandle,
+    useIsDragging,
     useSortable,
     type DragOverlayPhase,
     type DragRect,
@@ -34,17 +35,13 @@ const sortableTargetingConstraint = maxOverlayCenterDistanceToRect({
 const sortableModifiers = [lockToYAxis()] as const;
 
 export function SortablePerformanceExample(): ReactElement {
-  // Example state: the app owns item order, active styling, and release geometry.
-  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  // Example state: the app owns item order and release geometry. Which item is
+  // dragged is not app state: each item asks `useIsDragging`, so a pickup
+  // renders one item, not all of them.
   const [releaseTargetRect, setReleaseTargetRect] = useState<DragRect | null>(
     null,
   );
   const [items, setItems] = useState(defaultItems);
-
-  function clearOverlayState(): void {
-    setActiveItemId(null);
-    setReleaseTargetRect(null);
-  }
 
   return (
     // Package API: DragProvider owns drag lifecycle and runtime configuration.
@@ -53,18 +50,12 @@ export function SortablePerformanceExample(): ReactElement {
       modifiers={sortableModifiers}
       targetingAlgorithm={centerToCenter}
       targetingConstraint={sortableTargetingConstraint}
-      onDragStart={({ draggableId }) => {
-        setActiveItemId(draggableId);
-        setReleaseTargetRect(null);
-      }}
       onDragEnd={({ dropTargetId }, { getDropTargetRect }) => {
+        // Read by the released overlay only, so it is set at the end and
+        // never needs a reset at pickup (which would render every item).
         setReleaseTargetRect(
           dropTargetId ? getDropTargetRect(dropTargetId) : null,
         );
-
-        if (!dropTargetId) {
-          setActiveItemId(null);
-        }
       }}
       onDrop={({ draggableId, sortablePlacement }) => {
         const placement = sortablePlacement;
@@ -86,17 +77,12 @@ export function SortablePerformanceExample(): ReactElement {
           removeOverlay={
             input.phase === "released" ? input.removeOverlay : null
           }
-          onReleaseComplete={clearOverlayState}
         />
       )}
     >
       <div className="sortableParent">
         {items.map((draggableId) => (
-          <SortableItem
-            key={draggableId}
-            draggableId={draggableId}
-            isDragging={activeItemId === draggableId}
-          />
+          <SortableItem key={draggableId} draggableId={draggableId} />
         ))}
       </div>
     </DragProvider>
@@ -109,13 +95,11 @@ function SortableDragOverlay({
     phase,
     targetRect,
     removeOverlay,
-    onReleaseComplete,
 }: {
     draggableId: string;
     phase: DragOverlayPhase;
     targetRect: DragRect | null;
     removeOverlay: (() => void) | null;
-    onReleaseComplete: () => void;
 }): ReactElement {
     // Example state: release offset exists only to animate this demo's overlay.
     const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -131,9 +115,9 @@ function SortableDragOverlay({
         }
 
         completedRef.current = true;
-        onReleaseComplete();
+        // Removing the released overlay also ends the item's `useIsDragging`.
         removeOverlay?.();
-    }, [onReleaseComplete, removeOverlay]);
+    }, [removeOverlay]);
 
     useEffect(() => {
         if (phase === "dragging") {
@@ -208,16 +192,15 @@ function SortableDragOverlay({
 // Example rendering: item markup is app-owned; hooks wire it to the package.
 function SortableItem({
     draggableId,
-    isDragging,
 }: {
     draggableId: string;
-    isDragging: boolean;
 }): ReactElement {
+    const group = getSortableGroup(draggableId);
     // Package API: registers this rendered row and handle as a sortable item.
-    const sortable = useSortable({
-        draggableId,
-        group: getSortableGroup(draggableId),
-    });
+    const sortable = useSortable({ draggableId, group });
+    // Package API: true while this item is dragged and until its released
+    // overlay is removed; only this item renders when it changes.
+    const isDragging = useIsDragging({ draggableId, group });
     const dragHandle = useDragHandle()
 
     return (

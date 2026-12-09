@@ -35,6 +35,10 @@ import {
 
 import { DragContext } from "./drag-context.js";
 import {
+  createDraggedItemStore,
+  type DraggedItemStore,
+} from "./dragged-item-store.js";
+import {
   DragOverlayHost,
   type DragOverlayHostHandle,
   type DragOverlayInput,
@@ -115,6 +119,12 @@ export function DragProvider({
   });
   const lastAnnouncementRef = useRef<string | null>(null);
   const runtimeRef = useRef<DragRuntimeScope | null>(null);
+  const draggedItemStoreRef = useRef<DraggedItemStore | null>(null);
+  // Whether the item in the dragged item store is in its drag ("dragging") or
+  // stood in for by a released overlay ("released").
+  const draggedItemPhaseRef = useRef<DragOverlayRenderState["phase"] | null>(
+    null,
+  );
   const dragOverlayRef = useRef(dragOverlay);
   const overlayHostRef = useRef<DragOverlayHostHandle | null>(null);
   const overlayContentIdRef = useRef(0);
@@ -133,13 +143,27 @@ export function DragProvider({
   const keyboardDragEnabled =
     isKeyboardDragEnabledFromConfiguration(keyboardConfiguration);
 
-  const clearOverlayHost = useCallback((): void => {
+  if (draggedItemStoreRef.current === null) {
+    draggedItemStoreRef.current = createDraggedItemStore();
+  }
+
+  const draggedItemStore = draggedItemStoreRef.current;
+
+  const clearOverlay = useCallback((): void => {
     pendingOverlayDragStateRef.current = null;
     overlayHostRef.current = null;
     overlaySnapshotRef.current = null;
     setOverlayRequest(null);
     runtimeRef.current?.setOverlayRect(null);
   }, []);
+
+  // Clears the overlay and, with it, the item it stood in for. Called when
+  // the drag is over and no overlay remains, and by `removeOverlay`.
+  const clearOverlayHost = useCallback((): void => {
+    draggedItemPhaseRef.current = null;
+    draggedItemStore.set(null);
+    clearOverlay();
+  }, [clearOverlay, draggedItemStore]);
 
   if (lifecycleCallbacksRef.current === null) {
     lifecycleCallbacksRef.current = {
@@ -191,8 +215,9 @@ export function DragProvider({
       runtime,
       keyboardDragEnabled,
       remeasureOverlay,
+      draggedItemStore,
     }),
-    [keyboardDragEnabled, remeasureOverlay, runtime],
+    [draggedItemStore, keyboardDragEnabled, remeasureOverlay, runtime],
   );
 
   useEffect(() => {
@@ -238,11 +263,27 @@ export function DragProvider({
       createRuntimeConfigurationSnapshot(nextRuntimeConfiguration);
   });
 
+  // A released overlay is gone from the commit in which `dragOverlay` is
+  // turned off. The item it stood in for is told before the browser paints,
+  // so no frame shows its dragged look without the overlay.
+  useLayoutEffect(() => {
+    if (!dragOverlay && draggedItemPhaseRef.current === "released") {
+      draggedItemPhaseRef.current = null;
+      draggedItemStore.set(null);
+    }
+  }, [dragOverlay, draggedItemStore]);
+
   useEffect(() => {
     if (!dragOverlay) {
-      clearOverlayHost();
+      // A drag that goes on without its overlay still drags its item; a
+      // released overlay that goes away stands in for it no more.
+      if (draggedItemPhaseRef.current === "dragging") {
+        clearOverlay();
+      } else {
+        clearOverlayHost();
+      }
     }
-  }, [dragOverlay, clearOverlayHost]);
+  }, [dragOverlay, clearOverlay, clearOverlayHost]);
 
   useEffect(() => {
     if (!announcements) {
@@ -330,8 +371,22 @@ export function DragProvider({
     pendingOverlayDragStateRef.current = state.dragState;
     overlayHostRef.current?.move(state.dragState);
 
+    if (state.phase === "dragging") {
+      draggedItemPhaseRef.current = "dragging";
+      draggedItemStore.set({
+        draggableId: state.dragState.draggableId,
+        group: state.dragState.group,
+      });
+    } else {
+      draggedItemPhaseRef.current = "released";
+    }
+
     if (!dragOverlayRef.current) {
-      clearOverlayHost();
+      if (state.phase === "dragging") {
+        clearOverlay();
+      } else {
+        clearOverlayHost();
+      }
       return;
     }
 
